@@ -68,11 +68,21 @@ public class GoogleTokenValidatorService {
                 throw new UserNotAuthorizedException(email + " is not authorized");
             }
 
+            String userRole = user.getRoles().stream()
+                    .map(role -> role.getName())
+                    .filter(roleName -> "ADMIN".equalsIgnoreCase(roleName)
+                            || "ROLE_ADMIN".equalsIgnoreCase(roleName))
+                    .findFirst()
+                    .orElseGet(() -> user.getRoles().stream()
+                            .map(role -> role.getName())
+                            .findFirst()
+                            .orElseThrow());
+
             return new UserInfoResponse(
                     userId,
                     name,
                     email,
-                    user.getRoles().stream().findAny().get().getName()
+                    userRole
             );
         } else {
             System.out.println("Invalid ID token.");

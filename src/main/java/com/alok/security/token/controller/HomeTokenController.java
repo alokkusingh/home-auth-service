@@ -1,5 +1,6 @@
 package com.alok.security.token.controller;
 
+import com.alok.security.audit.AuthActivityAuditInterceptor;
 import com.alok.home.commons.dto.exception.NotABearerTokenException;
 import com.alok.home.commons.dto.exception.UserNotAuthenticatedException;
 import com.alok.home.commons.dto.exception.UserNotAuthorizedException;
@@ -97,7 +98,8 @@ public class HomeTokenController {
             throw new UserNotAuthenticatedException("Token not provided in Cookie");
         }
 
-        homeTokenService.validateToken(bearerToken, null, null);
+        UserInfoResponse userInfo = homeTokenService.validateToken(bearerToken, null, null);
+        request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, userInfo.email());
 
         // Set token in cookie
         var cookie = new Cookie("HOME_STACK_ACCESS_TOKEN", "");
@@ -153,6 +155,7 @@ public class HomeTokenController {
             @RequestHeader("grant-type") GrantType grantType,
             @RequestHeader(value = "audience", required = false, defaultValue = "home-stack") String audience,
             @RequestHeader(value = "secure", required = false, defaultValue = "true") Boolean secure,
+            HttpServletRequest request,
             HttpServletResponse response
     ) throws GeneralSecurityException, IOException {
 
@@ -166,11 +169,13 @@ public class HomeTokenController {
 
         return switch (grantType) {
             case token_exchange -> {
-                TokenSuccessResponse tokenResponse = (TokenSuccessResponse) homeTokenService.exchangeAccessTokenUsingIdToken(
+                HomeTokenService.TokenExchangeResult exchangeResult = homeTokenService.exchangeAccessTokenUsingIdToken(
                         token,
                         tokenProvider,
                         audience
                 );
+                TokenSuccessResponse tokenResponse = exchangeResult.tokenResponse();
+                request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, exchangeResult.userInfo().email());
 
                 // Set token in cookie
                 var cookie = new Cookie("HOME_STACK_ACCESS_TOKEN", tokenResponse.accessToken());

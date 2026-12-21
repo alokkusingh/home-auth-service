@@ -63,7 +63,7 @@ public class HomeTokenService {
         return new TokenSuccessResponse(jwtUtilsService.generateToken(name, scope.name(), audience), TokenType.Bearer, scope, validity, issuer, null);
     }
 
-    public TokenResponse exchangeAccessTokenUsingIdToken(
+    public TokenExchangeResult exchangeAccessTokenUsingIdToken(
             String idToken,
             TokenProvider tokenProvider,
             String audience
@@ -78,10 +78,13 @@ public class HomeTokenService {
                 new CustomUserDetails(new UserInfo(userInfo.id(), userInfo.name(), userInfo.email(), userInfo.userRole())),
                 audience
         );
-        return new TokenSuccessResponse(
-                accessToken,
-                TokenType.Bearer, Scope.user, validity, issuer,
-                jwtUtilsService.generateRefreshToken(accessToken)
+        return new TokenExchangeResult(
+                new TokenSuccessResponse(
+                        accessToken,
+                        TokenType.Bearer, Scope.user, validity, issuer,
+                        jwtUtilsService.generateRefreshToken(accessToken)
+                ),
+                userInfo
         );
     }
 
@@ -128,5 +131,8 @@ public class HomeTokenService {
         return Pattern.compile(EMAIL_REGEX)
                 .matcher(emailAddress)
                 .matches();
+    }
+
+    public record TokenExchangeResult(TokenSuccessResponse tokenResponse, UserInfoResponse userInfo) {
     }
 }
