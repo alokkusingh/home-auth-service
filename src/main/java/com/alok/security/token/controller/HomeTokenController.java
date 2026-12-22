@@ -37,7 +37,8 @@ public class HomeTokenController {
     public ResponseEntity<UserInfoResponse> validateToken(
             @RequestHeader("Authorization") String bearerToken,
             @RequestHeader(value = "subject", required = false) String subject,
-            @RequestHeader(value = "audience", required = false, defaultValue = "home-stack") String audience
+            @RequestHeader(value = "audience", required = false, defaultValue = "home-stack") String audience,
+            HttpServletRequest request
     ) {
         String token;
         if (bearerToken != null && bearerToken.startsWith("Bearer")) {
@@ -49,7 +50,8 @@ public class HomeTokenController {
 
         return ResponseEntity
                 .ok()
-                .body(homeTokenService.validateToken(token, subject, audience));
+                .body(homeTokenService.validateToken(token, subject, audience,
+                        email -> request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, email)));
     }
 
     @GetMapping("/validate")
@@ -75,7 +77,8 @@ public class HomeTokenController {
 
         return ResponseEntity
                 .ok()
-                .body(homeTokenService.validateToken(bearerToken, subject, audience));
+                .body(homeTokenService.validateToken(bearerToken, subject, audience,
+                        email -> request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, email)));
     }
 
     @PostMapping("/logout")
@@ -98,8 +101,8 @@ public class HomeTokenController {
             throw new UserNotAuthenticatedException("Token not provided in Cookie");
         }
 
-        UserInfoResponse userInfo = homeTokenService.validateToken(bearerToken, null, null);
-        request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, userInfo.email());
+        UserInfoResponse userInfo = homeTokenService.validateToken(bearerToken, null, null,
+                email -> request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, email));
 
         // Set token in cookie
         var cookie = new Cookie("HOME_STACK_ACCESS_TOKEN", "");
@@ -131,8 +134,10 @@ public class HomeTokenController {
             @RequestHeader("grant-type") GrantType grantType,
             @RequestHeader("scope") Scope scope,
             @RequestHeader("audience") String audience,
-            Principal principal
+            Principal principal,
+            HttpServletRequest request
     ) {
+        request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, principal.getName());
         switch (grantType) {
             case client_credentials -> {
                 return ResponseEntity
@@ -172,10 +177,10 @@ public class HomeTokenController {
                 HomeTokenService.TokenExchangeResult exchangeResult = homeTokenService.exchangeAccessTokenUsingIdToken(
                         token,
                         tokenProvider,
-                        audience
+                        audience,
+                        email -> request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, email)
                 );
                 TokenSuccessResponse tokenResponse = exchangeResult.tokenResponse();
-                request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, exchangeResult.userInfo().email());
 
                 // Set token in cookie
                 var cookie = new Cookie("HOME_STACK_ACCESS_TOKEN", tokenResponse.accessToken());
@@ -233,7 +238,9 @@ public class HomeTokenController {
 
         return switch (grantType) {
             case refresh_token -> {
-                TokenSuccessResponse tokenResponse = (TokenSuccessResponse) homeTokenService.exchangeAccessTokenUsingRefreshToken(bearerToken);
+                TokenSuccessResponse tokenResponse = (TokenSuccessResponse) homeTokenService
+                        .exchangeAccessTokenUsingRefreshToken(bearerToken,
+                                email -> request.setAttribute(AuthActivityAuditInterceptor.ACTOR_ATTRIBUTE, email));
 
                 // Set token in cookie
                 var cookie = new Cookie("HOME_STACK_ACCESS_TOKEN", tokenResponse.accessToken());

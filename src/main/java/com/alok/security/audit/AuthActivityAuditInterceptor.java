@@ -43,9 +43,6 @@ public class AuthActivityAuditInterceptor implements HandlerInterceptor {
 
         int statusCode = response.getStatus();
         boolean success = exception == null && statusCode >= 200 && statusCode < 400;
-        if (activity.failuresOnly() && success) {
-            return;
-        }
         if (exception != null && statusCode < 400) {
             statusCode = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
         }
@@ -54,7 +51,7 @@ public class AuthActivityAuditInterceptor implements HandlerInterceptor {
         String actor = actorAttribute instanceof String value && !value.isBlank() ? value : "anonymous";
         auditEventClient.record(new AuditEventRequest(
                 actor,
-                AuditEventCategory.LOGIN,
+                activity.category(),
                 "home-auth-service",
                 activity.action(),
                 request.getMethod(),
@@ -65,23 +62,28 @@ public class AuthActivityAuditInterceptor implements HandlerInterceptor {
     }
 
     private Activity findActivity(HttpServletRequest request) {
-        if (!"POST".equalsIgnoreCase(request.getMethod())) {
-            return null;
-        }
-
         String path = request.getRequestURI();
-        if (path.endsWith("/home/token/exchange")) {
-            return new Activity("login", false);
-        }
-        if (path.endsWith("/home/token/logout")) {
-            return new Activity("logout", false);
-        }
-        if (path.endsWith("/google/validate/id-token")) {
-            return new Activity("google.login.validation", true);
+        String method = request.getMethod();
+        if ("POST".equalsIgnoreCase(method)) {
+            if (path.endsWith("/home/token/generate")) {
+                return new Activity(AuditEventCategory.API_CALL, "token.generate");
+            }
+            if (path.endsWith("/home/token/refresh")) {
+                return new Activity(AuditEventCategory.API_CALL, "token.refresh");
+            }
+            if (path.endsWith("/home/token/exchange")) {
+                return new Activity(AuditEventCategory.LOGIN, "login");
+            }
+            if (path.endsWith("/home/token/logout")) {
+                return new Activity(AuditEventCategory.LOGIN, "logout");
+            }
+            if (path.endsWith("/google/validate/id-token")) {
+                return new Activity(AuditEventCategory.API_CALL, "google.login.validation");
+            }
         }
         return null;
     }
 
-    private record Activity(String action, boolean failuresOnly) {
+    private record Activity(AuditEventCategory category, String action) {
     }
 }
