@@ -1,5 +1,8 @@
 package com.alok.security.audit;
 
+import com.alok.home.commons.audit.client.AuditEventClient;
+import com.alok.home.commons.audit.model.AuditEventCategory;
+import com.alok.home.commons.audit.model.AuditOutcome;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -29,9 +32,9 @@ class AuthActivityAuditInterceptorTest {
 
         verify(auditEventClient).record(argThat(event ->
                 event.actor().equals("user@example.com")
-                        && event.category().equals("LOGIN")
+                        && event.category() == AuditEventCategory.LOGIN
                         && event.action().equals("login")
-                        && event.outcome().equals("SUCCESS")
+                        && event.outcome() == AuditOutcome.SUCCESS
                         && event.statusCode() == HttpServletResponse.SC_OK
                         && event.requestPath().equals("/home/auth/home/token/exchange")));
     }
@@ -48,7 +51,7 @@ class AuthActivityAuditInterceptorTest {
         verify(auditEventClient).record(argThat(event ->
                 event.actor().equals("anonymous")
                         && event.action().equals("login")
-                        && event.outcome().equals("FAILURE")
+                        && event.outcome() == AuditOutcome.FAILURE
                         && event.statusCode() == HttpServletResponse.SC_UNAUTHORIZED));
     }
 
@@ -64,7 +67,7 @@ class AuthActivityAuditInterceptorTest {
 
         verify(auditEventClient).record(argThat(event ->
                 event.action().equals("logout")
-                        && event.outcome().equals("SUCCESS")
+                        && event.outcome() == AuditOutcome.SUCCESS
                         && event.actor().equals("user@example.com")));
     }
 
@@ -79,7 +82,7 @@ class AuthActivityAuditInterceptorTest {
 
         verify(auditEventClient).record(argThat(event ->
                 event.action().equals("google.login.validation")
-                        && event.outcome().equals("FAILURE")));
+                        && event.outcome() == AuditOutcome.FAILURE));
 
         clearInvocations(auditEventClient);
         MockHttpServletRequest successfulRequest = request("/home/auth/google/validate/id-token");
@@ -98,7 +101,7 @@ class AuthActivityAuditInterceptorTest {
         interceptor.afterCompletion(request, response, new Object(), new IllegalStateException("test"));
 
         verify(auditEventClient).record(argThat(event ->
-                event.outcome().equals("FAILURE")
+                event.outcome() == AuditOutcome.FAILURE
                         && event.statusCode() == HttpServletResponse.SC_INTERNAL_SERVER_ERROR));
         assertEquals("/home/auth/home/token/logout", request.getRequestURI());
     }

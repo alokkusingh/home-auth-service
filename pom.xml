@@ -19,6 +19,7 @@
         <maven.compiler.target>25</maven.compiler.target>
         <lombok.version>1.18.40</lombok.version>
 		<home.commons.version>2.1.10</home.commons.version>
+		<home.commons.audit.version>2.1.31</home.commons.audit.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -56,6 +57,11 @@
 			<groupId>com.alok.home</groupId>
 			<artifactId>home-commons-exception</artifactId>
 			<version>${home.commons.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.alok.home</groupId>
+			<artifactId>home-commons-audit-client</artifactId>
+			<version>${home.commons.audit.version}</version>
 		</dependency>
 
 
