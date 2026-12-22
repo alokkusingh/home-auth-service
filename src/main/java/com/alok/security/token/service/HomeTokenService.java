@@ -17,6 +17,7 @@ import java.security.GeneralSecurityException;
 import java.security.InvalidParameterException;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 @Service
@@ -68,9 +69,17 @@ public class HomeTokenService {
             TokenProvider tokenProvider,
             String audience
     ) throws GeneralSecurityException, IOException {
+        return exchangeAccessTokenUsingIdToken(idToken, tokenProvider, audience, actor -> { });
+    }
 
+    public TokenExchangeResult exchangeAccessTokenUsingIdToken(
+            String idToken,
+            TokenProvider tokenProvider,
+            String audience,
+            Consumer<String> validatedActor
+    ) throws GeneralSecurityException, IOException {
         var userInfo = switch (tokenProvider) {
-            case GOOGLE -> googleTokenValidatorService.validateIdTokenAndGetUserInfo(idToken);
+            case GOOGLE -> googleTokenValidatorService.validateIdTokenAndGetUserInfo(idToken, validatedActor);
             default -> throw new InvalidParameterException("unsupported token provider");
         };
 
@@ -91,8 +100,18 @@ public class HomeTokenService {
     public TokenResponse exchangeAccessTokenUsingRefreshToken(
             String refreshToken
     ) {
+        return exchangeAccessTokenUsingRefreshToken(refreshToken, actor -> { });
+    }
 
+    public TokenResponse exchangeAccessTokenUsingRefreshToken(
+            String refreshToken,
+            Consumer<String> validatedActor
+    ) {
         jwtUtilsService.validateRefreshToken(refreshToken);
+        String actor = jwtUtilsService.getUsernameFromToken(refreshToken);
+        if (actor != null && !actor.isBlank()) {
+            validatedActor.accept(actor);
+        }
 
         var accessToken = jwtUtilsService.generateToken(refreshToken);
         return new TokenSuccessResponse(
@@ -103,11 +122,17 @@ public class HomeTokenService {
     }
 
     public UserInfoResponse validateToken(String token, String sub, String aud) {
+        return validateToken(token, sub, aud, actor -> { });
+    }
 
+    public UserInfoResponse validateToken(String token, String sub, String aud, Consumer<String> validatedActor) {
         var email = jwtUtilsService.validateToken(token, sub, aud);
 
         if (!patternMatches(email)) {
             email += "@home-stack.com";
+        }
+        if (email != null && !email.isBlank()) {
+            validatedActor.accept(email);
         }
 
         User user = userRepository.getUserByEmail(email);
